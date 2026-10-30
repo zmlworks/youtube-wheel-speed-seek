@@ -78,7 +78,8 @@
       ev.stopImmediatePropagation();
       const el = ev.target;
       if (!(el instanceof HTMLMediaElement)) return;
-      try { apply(el, JSON.parse(ev.detail)); } catch (x) { /* ignore */ }
+      // preventDefault = "handled": the content script falls back to a direct set otherwise
+      try { apply(el, JSON.parse(ev.detail)); ev.preventDefault(); } catch (x) { /* ignore */ }
     }, true);
   }
   window.addEventListener("ytwc-init", onInit, true);

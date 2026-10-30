@@ -24,16 +24,20 @@
     sendInit();
   }
   function strongSet(v, r) {
-    // main.js answers on the element; if it isn't there, fall back to direct set
-    v.dispatchEvent(new CustomEvent("ytwc-" + TOKEN, { detail: JSON.stringify({ op: r === null ? "reset" : "set", rate: r }) }));
+    // main.js handles the command synchronously and acknowledges it with preventDefault(). Not acknowledged
+    // (strong mode switched on without reloading the tab, registration failed, handshake taken over...) ->
+    // set the rate directly so the wheel still works (the page can then see the change, like normal mode).
+    const acked = !v.dispatchEvent(new CustomEvent("ytwc-" + TOKEN, { cancelable: true, detail: JSON.stringify({ op: r === null ? "reset" : "set", rate: r }) }));
+    if (!acked) { try { v.playbackRate = r === null ? 1 : r; } catch (e) { /* out of range for this browser */ } }
   }
   const MIN_RATE = 0.1, MAX_RATE = 16;
   const cfg = Object.assign({}, DEFAULTS);
   try {
     chrome.storage.local.get(null, (s) => { Object.assign(cfg, s || {}); });
-    chrome.storage.local.onChanged
-      ? chrome.storage.local.onChanged.addListener((c) => { for (const k in c) cfg[k] = c[k].newValue; })
-      : chrome.storage.onChanged.addListener((c) => { for (const k in c) cfg[k] = c[k].newValue; });
+    // a removed key (storage cleared, or a key deleted) reports newValue undefined -> back to the default
+    const onCh = (c) => { for (const k in c) { const n = c[k].newValue; if (n === undefined) { if (k in DEFAULTS) cfg[k] = DEFAULTS[k]; else delete cfg[k]; } else cfg[k] = n; } };
+    chrome.storage.local.onChanged ? chrome.storage.local.onChanged.addListener(onCh)
+      : chrome.storage.onChanged.addListener((c, area) => { if (area === "local") onCh(c); });
   } catch (e) { /* storage unavailable */ }
 
   // UI parts of the player where we must not interfere (seek bar, buttons, menus, ads, end screens)
@@ -77,7 +81,8 @@
     suppressClickUntil: 0,
     suppressMenuUntil: 0,
     acc: 0,
-    passMenu: false
+    passMenu: false,
+    nativeMenuUntil: 0
   };
 
   // swapButtons: left = seek, right = speed (middle reset follows the speed button)
@@ -188,10 +193,15 @@
         // Linux/macOS fire contextmenu on mousedown; we held it back. No wheel used -> replay it
         // so YouTube's own menu opens.
         st.passMenu = true;
+        let ev = null;
         try {
-          r.target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true,
-            button: 2, buttons: 0, clientX: r.x, clientY: r.y, screenX: r.sx, screenY: r.sy, view: window }));
+          ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true,
+            button: 2, buttons: 0, clientX: r.x, clientY: r.y, screenX: r.sx, screenY: r.sy, view: window });
+          r.target.dispatchEvent(ev);
         } finally { st.passMenu = false; }
+        // Nobody on the page took it (no custom menu): a replayed event can't open the browser's menu,
+        // so let the next right-click through for a moment (like YouTube's "second right-click").
+        if (ev && !ev.defaultPrevented) st.nativeMenuUntil = e.timeStamp + 3000;
       }
     }
   }, opts);
@@ -203,10 +213,22 @@
     }
   }, opts);
 
+  const ytMenuOpen = () => [...document.querySelectorAll(".ytp-contextmenu")].some((m) => {
+    if (!m.isConnected || m.closest("[hidden]")) return false;
+    const cs = getComputedStyle(m), r = m.getBoundingClientRect();
+    return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0;
+  });
   window.addEventListener("contextmenu", (e) => {
     if (st.passMenu || !cfg.enabled || !rightActive()) return;
+    if (st.right && ((st.nativeMenuUntil && e.timeStamp <= st.nativeMenuUntil) || (IS_YT && ytMenuOpen()))) {
+      // Linux/mac, YouTube's own menu is already open: this is the "second right-click" that normally gives
+      // the browser's menu. A replayed (untrusted) event can't open it, so let the real one through.
+      st.right = null; st.nativeMenuUntil = 0;
+      return;
+    }
     if (st.right) {
-      // fired while the button is still held (Linux/mac): hold back until we know if wheel is used
+      // fired while the button is still held (Linux/mac): hold back until we know if wheel is used.
+      // (Shift+right-click always opens the browser's menu in Firefox.)
       st.right.deferred = true;
       e.preventDefault(); e.stopImmediatePropagation();
     } else if (st.suppressMenuUntil && e.timeStamp <= st.suppressMenuUntil) {
