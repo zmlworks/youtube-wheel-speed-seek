@@ -2,24 +2,24 @@
 const api = typeof browser !== "undefined" ? browser : chrome;
 const DEFAULTS = {
   enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true,
-  speedStep: 0.25, seekSec: 5, invertSpeed: false, invertSeek: false, swapButtons: false,
-  abOn: true, abKeyA: "[", abKeyB: "]", abKeyClear: "\\"
+  speedStep: 0.25, seekFwd: 2, seekBack: 3, invertSpeed: false, invertSeek: false, swapButtons: false,
+  abOn: false, abKeyA: "[", abKeyB: "]", abKeyClear: "\\"
 };
 // Own string table so the language can be switched at runtime (_locales cannot).
 const STR = {
-  ja: { enabled: "アドオンを有効にする", speedOn: "左ホールド + ホイールで速度変更", seekOn: "右ホールド + ホイールでシーク", invert: "反転", sec: "秒",
-    middleReset: "左ホールド + 中クリックで1倍速に戻す", blockHold: "YouTubeの長押し2倍速を無効化", add: "追加", strong: "強力",
-    speedOnR: "右ホールド + ホイールで速度変更", seekOnL: "左ホールド + ホイールでシーク", middleResetR: "右ホールド + 中クリックで1倍速に戻す",
-    swapButtons: "左右反転", abOn: "区間リピート (A-B)", abKeyA: "A点を設定", abKeyB: "B点を設定（リピート開始）", abKeyClear: "区間リピート解除",
+  ja: { enabled: "アドオンを有効にする", speedOn: "右ホールド + ホイールで速度変更", seekOn: "左ホールド + ホイールでシーク", invert: "上下反転", sec: "秒",
+    middleReset: "右ホールド + 中クリックで1倍速に戻す", blockHold: "YouTubeの長押し2倍速を無効化", add: "追加", strong: "強力",
+    speedOnL: "左ホールド + ホイールで速度変更", seekOnR: "右ホールド + ホイールでシーク", middleResetL: "左ホールド + 中クリックで1倍速に戻す",
+    swapButtons: "マウスの左右を入替", abOn: "区間リピート (A-B)", abKeyA: "A点を設定", abKeyB: "B点を設定（リピート開始）", abKeyClear: "区間リピート解除",
     keyUnset: "未設定", keyHint: "クリックしてキーを押す（Backspaceで未設定）",
     del: "削除", domainPh: "ドメイン（例: nicovideo.jp）", noSites: "追加サイトなし", permDenied: "権限が許可されませんでした",
     badDomain: "ドメインが正しくありません", ytBuiltin: "YouTubeは標準で対象です",
     noVideo: "動画がありません", notSupported: "このタブでは使えません（再読み込みで有効になる場合があります）",
     strongTip: "強力モード: サイトが速度を戻す場合に使用", reload: "タブを再読み込みすると有効になります" },
-  en: { enabled: "Enable add-on", speedOn: "Hold left + wheel: change speed", seekOn: "Hold right + wheel: seek", invert: "Invert", sec: "s",
-    middleReset: "Hold left + middle click: reset to 1x", blockHold: "Disable YouTube's hold-for-2x", add: "Add", strong: "Strong",
-    speedOnR: "Hold right + wheel: change speed", seekOnL: "Hold left + wheel: seek", middleResetR: "Hold right + middle click: reset to 1x",
-    swapButtons: "Swap left/right buttons", abOn: "A-B section repeat", abKeyA: "Set point A", abKeyB: "Set point B (start loop)", abKeyClear: "Clear A-B repeat",
+  en: { enabled: "Enable add-on", speedOn: "Hold right + wheel: change speed", seekOn: "Hold left + wheel: seek", invert: "Reverse wheel", sec: "s",
+    middleReset: "Hold right + middle click: reset to 1x", blockHold: "Disable YouTube's hold-for-2x", add: "Add", strong: "Strong",
+    speedOnL: "Hold left + wheel: change speed", seekOnR: "Hold right + wheel: seek", middleResetL: "Hold left + middle click: reset to 1x",
+    swapButtons: "Swap mouse buttons", abOn: "A-B section repeat", abKeyA: "Set point A", abKeyB: "Set point B (start loop)", abKeyClear: "Clear A-B repeat",
     keyUnset: "Not set", keyHint: "Click, then press a key (Backspace: unset)",
     del: "Remove", domainPh: "Domain (e.g. nicovideo.jp)", noSites: "No extra sites", permDenied: "Permission was not granted",
     badDomain: "Invalid domain", ytBuiltin: "YouTube is built in",
@@ -27,7 +27,7 @@ const STR = {
     strongTip: "Strong mode: for sites that reset the speed", reload: "Reload the tab to apply" }
 };
 // typed numeric settings: [min, max, decimals]; invalid input restores the saved value (nothing is written)
-const NUM_RANGE = { speedStep: [0.01, 4, 2], seekSec: [0.5, 3600, 1] };
+const NUM_RANGE = { speedStep: [0.01, 4, 2], seekFwd: [0.5, 3600, 1], seekBack: [0.5, 3600, 1] };
 const KEY_IDS = ["abKeyA", "abKeyB", "abKeyClear"];
 let lang = (navigator.language || "ja").toLowerCase().startsWith("ja") ? "ja" : "en";
 try { const ui = chrome.i18n && chrome.i18n.getUILanguage && chrome.i18n.getUILanguage(); if (ui) lang = ui.toLowerCase().startsWith("ja") ? "ja" : "en"; } catch (e) { /* ignore */ }
@@ -43,11 +43,11 @@ function renderStatic() {
   renderSwap(); renderKeys(); renderSites();
   document.querySelectorAll(".status").forEach((el) => { if (el.dataset.k) el.textContent = msg(el.dataset.k); });
 }
-// labels follow the swap setting (middle reset follows the speed button)
+// labels follow the swap setting (default since 1.6.2: left = seek, right = speed; (middle reset follows the speed button)
 function renderSwap() {
   const sw = !!cfg.swapButtons;
   const set = (id, k) => { const el = document.querySelector("#" + id + " + span"); el.dataset.t = k; el.textContent = msg(k); };
-  set("speedOn", sw ? "speedOnR" : "speedOn"); set("seekOn", sw ? "seekOnL" : "seekOn"); set("middleReset", sw ? "middleResetR" : "middleReset");
+  set("speedOn", sw ? "speedOnL" : "speedOn"); set("seekOn", sw ? "seekOnR" : "seekOn"); set("middleReset", sw ? "middleResetL" : "middleReset");
 }
 function renderKeys() {
   for (const id of KEY_IDS) { const el = document.getElementById(id); el.value = cfg[id] || ""; el.placeholder = msg("keyUnset"); el.title = msg("keyHint"); }

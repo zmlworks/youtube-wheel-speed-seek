@@ -5,8 +5,8 @@
 
   const DEFAULTS = {
     enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true,
-    speedStep: 0.25, seekSec: 5, invertSpeed: false, invertSeek: false, swapButtons: false,
-    abOn: true, abKeyA: "[", abKeyB: "]", abKeyClear: "\\", sites: []
+    speedStep: 0.25, seekFwd: 2, seekBack: 3, invertSpeed: false, invertSeek: false, swapButtons: false,
+    abOn: false, abKeyA: "[", abKeyB: "]", abKeyClear: "\\", sites: []
   };
   const HOST = location.hostname;
   const IS_YT = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/.test(HOST);
@@ -85,10 +85,11 @@
     nativeMenuUntil: 0
   };
 
-  // swapButtons: left = seek, right = speed (middle reset follows the speed button)
-  const speedHold = () => (cfg.swapButtons ? st.right : st.left);
-  const seekHold = () => (cfg.swapButtons ? st.left : st.right);
-  const rightActive = () => (cfg.swapButtons ? cfg.speedOn : cfg.seekOn);
+  // default (1.6.2+): left = seek, right = speed; swapButtons: left = speed, right = seek
+  // (middle reset follows the speed button)
+  const speedHold = () => (cfg.swapButtons ? st.left : st.right);
+  const seekHold = () => (cfg.swapButtons ? st.right : st.left);
+  const rightActive = () => (cfg.swapButtons ? cfg.seekOn : cfg.speedOn);
   const numCfg = (k, def) => { const n = Number(cfg[k]); return isFinite(n) && n > 0 ? n : def; };
 
   // ---- OSD ----
@@ -256,12 +257,12 @@
       const n = notch(e); if (!n) return;
       kh.used = true;
       const dir = (cfg.invertSeek ? 1 : -1) * n; // default (v1.1): wheel up = forward
-      const v = kh.video, sec = numCfg("seekSec", 5);
+      const v = kh.video, sec = dir > 0 ? numCfg("seekFwd", 2) : numCfg("seekBack", 3);
       const dur = isFinite(v.duration) ? v.duration : Infinity;
       const cur = v.currentTime;
       const t = Math.min(Math.max(0, cur + dir * sec), Math.max(0, dur - 0.1));
       v.currentTime = t;
-      // net seek amount while the OSD stays visible: +5s, +10s, ... reverse subtracts
+      // net seek amount while the OSD stays visible: +2s, +4s, ... reverse subtracts
       seekAcc = Math.round((seekAcc + (t - cur)) * 10) / 10;
       showOSD(kh.player, (seekAcc > 0 ? "+" : seekAcc < 0 ? "-" : "±") + Math.abs(seekAcc) + "s", v);
     }

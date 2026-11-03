@@ -12,13 +12,13 @@
   "message": "Enabled"
  },
  "speedOn": {
-  "message": "Left button + wheel: speed"
+  "message": "Right button + wheel: speed"
  },
  "speedStep": {
   "message": "Speed step"
  },
  "seekOn": {
-  "message": "Right button + wheel: seek"
+  "message": "Left button + wheel: seek"
  },
  "seekSec": {
   "message": "Seek seconds per notch"
@@ -33,7 +33,7 @@
   "message": "Disable YouTube press-and-hold 2x"
  },
  "middleReset": {
-  "message": "Left button + middle click: reset to 1x"
+  "message": "Right button + middle click: reset to 1x"
  },
  "note": {
   "message": "Hold a button over the video and turn the wheel."

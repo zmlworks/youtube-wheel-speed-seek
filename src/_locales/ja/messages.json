@@ -12,13 +12,13 @@
   "message": "有効"
  },
  "speedOn": {
-  "message": "左ボタン＋ホイールで速度変更"
+  "message": "右ボタン＋ホイールで速度変更"
  },
  "speedStep": {
   "message": "速度の刻み"
  },
  "seekOn": {
-  "message": "右ボタン＋ホイールでシーク"
+  "message": "左ボタン＋ホイールでシーク"
  },
  "seekSec": {
   "message": "シーク秒数（1ノッチ）"
@@ -33,7 +33,7 @@
   "message": "YouTubeの長押し2倍速を無効化"
  },
  "middleReset": {
-  "message": "左ボタン＋中クリックで1倍速に戻す"
+  "message": "右ボタン＋中クリックで1倍速に戻す"
  },
  "note": {
   "message": "動画の上でボタンを押したままホイールを回します。"
