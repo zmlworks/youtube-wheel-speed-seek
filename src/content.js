@@ -127,6 +127,30 @@
     showOSD(player, fmtRate(realRate(v)), v);
   }
 
+  // ---- seeking ----
+  // Some players keep their own position (nicovideo: max(its last seek, video time)), so setting currentTime from
+  // outside leaves their seek bar stale and, after a rewind, can still end the video at the old high-water mark.
+  // On non-YouTube sites we therefore also click the page's own seek slider, so the page seeks itself: the slider is a
+  // role=slider whose range is the video's duration (nicovideo adds a few seconds of ad time to it); the element
+  // just before it is the clickable track. Nothing found -> plain seek only.
+  function syncSeekBar(v, t) {
+    const d = v.duration;
+    if (!(d > 0)) return;
+    const s = [...document.querySelectorAll("[role=slider]")].find((x) => {
+      const lead = Number(x.getAttribute("aria-valuemax")) - d;
+      return !Number(x.getAttribute("aria-valuemin")) && lead > -1 && lead < 120;
+    });
+    const track = s && s.previousElementSibling; if (!track) return;
+    const r = track.getBoundingClientRect(); if (!r.width) return;
+    const max = Number(s.getAttribute("aria-valuemax")), at = Math.min(1, Math.max(0, t / max));
+    const x = r.left + at * r.width, y = r.top + r.height / 2;
+    track.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, button: 0, clientX: x, clientY: y, view: window }));
+  }
+  function jump(v, t) {
+    v.currentTime = t;
+    if (!IS_YT) syncSeekBar(v, t);
+  }
+
   // wheel delta -> -1/0/+1 notches (accumulates touchpad pixel deltas)
   function notch(e) {
     let d = e.deltaY || e.deltaX;
@@ -208,7 +232,7 @@
   }, opts);
 
   window.addEventListener("click", (e) => {
-    if (e.button === 0 && st.suppressClickUntil && e.timeStamp <= st.suppressClickUntil) {
+    if (e.isTrusted && e.button === 0 && st.suppressClickUntil && e.timeStamp <= st.suppressClickUntil) {
       st.suppressClickUntil = 0;
       e.preventDefault(); e.stopImmediatePropagation();
     }
@@ -261,7 +285,7 @@
       const dur = isFinite(v.duration) ? v.duration : Infinity;
       const cur = v.currentTime;
       const t = Math.min(Math.max(0, cur + dir * sec), Math.max(0, dur - 0.1));
-      v.currentTime = t;
+      jump(v, t);
       // net seek amount while the OSD stays visible: +2s, +4s, ... reverse subtracts
       seekAcc = Math.round((seekAcc + (t - cur)) * 10) / 10;
       showOSD(kh.player, (seekAcc > 0 ? "+" : seekAcc < 0 ? "-" : "±") + Math.abs(seekAcc) + "s", v);
@@ -345,11 +369,11 @@
     const v = ab.video;
     if (!v.isConnected || srcOf(v) !== ab.src) { abReset(); return; }
     if (!cfg.enabled || !cfg.abOn) return;
-    if (abLooping() && !v.seeking && v.currentTime >= ab.b) v.currentTime = ab.a;
+    if (abLooping() && !v.seeking && v.currentTime >= ab.b) jump(v, ab.a);
   }
   function abEnded() {
     if (!abLooping() || !cfg.enabled || !cfg.abOn) return;
-    ab.video.currentTime = ab.a;
+    jump(ab.video, ab.a);
     try { const p = ab.video.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
   }
   function abTick() {
@@ -382,7 +406,7 @@
     if (abLooping()) {
       showOSD(player, abStr("loop") + " " + fmtTime(s.a) + "–" + fmtTime(s.b), v);
       cancelAnimationFrame(s.raf); s.raf = requestAnimationFrame(abTick);
-      if (v.currentTime >= s.b || v.currentTime < s.a) v.currentTime = s.a;
+      if (v.currentTime >= s.b || v.currentTime < s.a) jump(v, s.a);
     } else {
       showOSD(player, (which === "a" ? "A " : "B ") + fmtTime(t), v);
     }

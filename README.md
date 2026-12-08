@@ -9,6 +9,7 @@
 - マウスの左右を入替: 左ボタン＋ホイールで速度、右ボタン＋ホイールでシーク、左＋中クリックで 1x（1.6.2 で既定の割り当てを入れ替え）。
 - 区間リピート（1.6.0、1.6.2 から既定オフ）: `[` で A点、`]` で B点（ループ開始）、`\` で解除（ポップアップで変更可）。
 - YouTube: 長押し2倍速を無効化（プレーヤーへの mousedown/touchstart を window のキャプチャ段階で止める。click/dblclick は通る）。
+- YouTube 以外では、シーク後にサイト自身のシークバー（範囲が動画の長さと一致する `role=slider`）をクリックして、サイト側の位置・終了判定を同期（1.6.3、ニコニコ動画で確認）。
 - 追加サイト: ポップアップで登録。`background.js` が `scripting.registerContentScripts` で content.js（強力モードなら main.js も MAIN world）を登録。
 - 強力モード (`main.js`): `HTMLMediaElement.prototype.playbackRate/defaultPlaybackRate` を包み、アドオン設定中はページには「ページの速度」を返し、
   ページからの設定は記録のみ。アドオン起因の ratechange はページに届けない。content.js とはランダムトークン付き CustomEvent で通信。
