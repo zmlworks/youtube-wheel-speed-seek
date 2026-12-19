@@ -1,7 +1,7 @@
 "use strict";
 const api = typeof browser !== "undefined" ? browser : chrome;
 const DEFAULTS = {
-  enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true,
+  enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true, middleRate: 2,
   speedStep: 0.25, seekFwd: 2, seekBack: 3, invertSpeed: false, invertSeek: false, swapButtons: false,
   abOn: false, abKeyA: "[", abKeyB: "]", abKeyClear: "\\"
 };
@@ -10,6 +10,7 @@ const STR = {
   ja: { enabled: "アドオンを有効にする", speedOn: "右ホールド + ホイールで速度変更", seekOn: "左ホールド + ホイールでシーク", invert: "上下反転", sec: "秒",
     middleReset: "右ホールド + 中クリックで1倍速に戻す", blockHold: "YouTubeの長押し2倍速を無効化", add: "追加", strong: "強力",
     speedOnL: "左ホールド + ホイールで速度変更", seekOnR: "右ホールド + ホイールでシーク", middleResetL: "左ホールド + 中クリックで1倍速に戻す",
+    middleRate: "1倍速のときは", middleRateTo: "倍速にする",
     swapButtons: "マウスの左右を入替", abOn: "区間リピート (A-B)", abKeyA: "A点を設定", abKeyB: "B点を設定（リピート開始）", abKeyClear: "区間リピート解除",
     keyUnset: "未設定", keyHint: "クリックしてキーを押す（Backspaceで未設定）",
     del: "削除", domainPh: "ドメイン（例: nicovideo.jp）", noSites: "追加サイトなし", permDenied: "権限が許可されませんでした",
@@ -19,6 +20,7 @@ const STR = {
   en: { enabled: "Enable add-on", speedOn: "Hold right + wheel: change speed", seekOn: "Hold left + wheel: seek", invert: "Reverse wheel", sec: "s",
     middleReset: "Hold right + middle click: reset to 1x", blockHold: "Disable YouTube's hold-for-2x", add: "Add", strong: "Strong",
     speedOnL: "Hold left + wheel: change speed", seekOnR: "Hold right + wheel: seek", middleResetL: "Hold left + middle click: reset to 1x",
+    middleRate: "If already 1x, switch to", middleRateTo: "x",
     swapButtons: "Swap mouse buttons", abOn: "A-B section repeat", abKeyA: "Set point A", abKeyB: "Set point B (start loop)", abKeyClear: "Clear A-B repeat",
     keyUnset: "Not set", keyHint: "Click, then press a key (Backspace: unset)",
     del: "Remove", domainPh: "Domain (e.g. nicovideo.jp)", noSites: "No extra sites", permDenied: "Permission was not granted",
@@ -27,7 +29,7 @@ const STR = {
     strongTip: "Strong mode: for sites that reset the speed", reload: "Reload the tab to apply" }
 };
 // typed numeric settings: [min, max, decimals]; invalid input restores the saved value (nothing is written)
-const NUM_RANGE = { speedStep: [0.01, 4, 2], seekFwd: [0.5, 3600, 1], seekBack: [0.5, 3600, 1] };
+const NUM_RANGE = { speedStep: [0.01, 4, 2], middleRate: [0.1, 16, 2], seekFwd: [0.5, 3600, 1], seekBack: [0.5, 3600, 1] };
 const KEY_IDS = ["abKeyA", "abKeyB", "abKeyClear"];
 let lang = (navigator.language || "ja").toLowerCase().startsWith("ja") ? "ja" : "en";
 try { const ui = chrome.i18n && chrome.i18n.getUILanguage && chrome.i18n.getUILanguage(); if (ui) lang = ui.toLowerCase().startsWith("ja") ? "ja" : "en"; } catch (e) { /* ignore */ }

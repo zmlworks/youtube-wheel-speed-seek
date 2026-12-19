@@ -4,7 +4,7 @@
   window.__ytWheelControl = true;
 
   const DEFAULTS = {
-    enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true,
+    enabled: true, speedOn: true, seekOn: true, blockHold: true, middleReset: true, middleRate: 2,
     speedStep: 0.25, seekFwd: 2, seekBack: 3, invertSpeed: false, invertSeek: false, swapButtons: false,
     abOn: false, abKeyA: "[", abKeyB: "]", abKeyClear: "\\", sites: []
   };
@@ -182,7 +182,9 @@
     if (e.button === 1 && sh && cfg.middleReset && cfg.speedOn) {
       e.preventDefault(); e.stopImmediatePropagation();
       sh.used = true;
-      setRate(sh.video, sh.player, 1, true);
+      // at 1x -> the configured speed (middleRate); otherwise -> 1x
+      const to = Math.round(realRate(sh.video) * 100) / 100 === 1 ? numCfg("middleRate", 2) : 1;
+      setRate(sh.video, sh.player, to, to === 1);
       return;
     }
     const s = surface(e.target, e);
